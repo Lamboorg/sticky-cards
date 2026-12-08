@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.lamboorg.stickycards.data.CardKind
 import com.lamboorg.stickycards.data.Translator
+import kotlinx.coroutines.async
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -172,5 +173,32 @@ class UiSmokeTest {
         tap("SRS", last = true)
         waitFor("待ち時間", substring = true)
         back()
+    }
+}
+
+/** Downloads the published N5 voice pack like the app does and checks every N5 sticky finds its clip. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class VoicePackTest {
+    @Test
+    fun n5PackCoversTheDeck() {
+        val app = ApplicationProvider.getApplicationContext<StickyApp>()
+        app.openDict()
+        val v = com.lamboorg.stickycards.data.Voice(app)
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
+            v.refresh()
+            v.download(v.packs.first { it.id == "n5" }) {}
+        }
+        val end = System.currentTimeMillis() + 180_000
+        while (!job.isCompleted && System.currentTimeMillis() < end) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(20)
+        }
+        val err = job.getCompletionExceptionOrNull()
+        org.junit.Assume.assumeTrue("voice packs not reachable: $err", job.isCompleted && err == null)
+        val d = app.store.load("jlpt_vocab_n5")
+        val missing = d.cards.filter { c -> v.clipsFor(c.q, c.reading, emptyList(), true).none { v.fileOf(it) != null } }
+        assertTrue(missing.joinToString { it.q }, missing.isEmpty())
+        assertTrue(v.voiceCredit.orEmpty().startsWith("VOICEVOX:"))
     }
 }
