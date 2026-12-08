@@ -77,7 +77,7 @@ class UiSmokeTest {
             if (System.currentTimeMillis() > end) {
                 val shown = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().flatMap { root ->
                     fun walk(n: androidx.compose.ui.semantics.SemanticsNode): List<String> =
-                        (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.map { it.text } ?: emptyList()) +
+                        (if (n.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text)) n.config[androidx.compose.ui.semantics.SemanticsProperties.Text].map { t -> t.text } else emptyList()) +
                             n.children.flatMap { walk(it) }
                     walk(root)
                 }
