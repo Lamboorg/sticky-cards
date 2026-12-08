@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.lamboorg.stickycards.data.CardKind
@@ -90,7 +91,13 @@ class UiSmokeTest {
 
     private fun tap(text: String, last: Boolean = false) {
         waitFor(text)
-        if (last) nodes(text).onLast().performClick() else nodes(text).onFirst().performClick()
+        val node = if (last) nodes(text).onLast() else nodes(text).onFirst()
+        try {
+            node.performScrollTo()
+        } catch (e: Throwable) {
+            // not inside a scrolling container
+        }
+        node.performClick()
         idle()
     }
 
