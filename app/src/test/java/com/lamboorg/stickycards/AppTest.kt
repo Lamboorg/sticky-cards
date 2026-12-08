@@ -1,0 +1,150 @@
+package com.lamboorg.stickycards
+
+import android.os.Looper
+import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import com.lamboorg.stickycards.data.CardKind
+import com.lamboorg.stickycards.data.Translator
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** The real dictionary and decks, on the JVM. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class DataTest {
+    @Test
+    fun dictionaryDecksAndParser() {
+        val app = ApplicationProvider.getApplicationContext<StickyApp>()
+        val db = app.openDict()
+
+        assertEquals("確保", db.search("確保").first().word)
+        assertEquals("確保", db.search("kakuho").first().word)
+        assertTrue(db.search("secure").isNotEmpty())
+
+        val k = db.kanji("確")!!
+        assertEquals("石", k.radical)
+        assertEquals(15, db.strokes("確")!!.size)
+        assertTrue(db.related(k, true).isNotEmpty())
+        assertTrue(db.examplesForWord("確保").isNotEmpty())
+
+        val toks = Translator.tokenize(db, "私はダニエルと言います。昨日、本を読んでいました。")
+        assertTrue(toks.joinToString { it.text + "/" + it.base }, toks.any { it.base == "言う" })
+        assertTrue(toks.joinToString { it.text + "/" + it.base }, toks.any { it.base == "読む" })
+        assertTrue(toks.any { it.text == "私" && it.known })
+
+        for (b in app.store.catalog) {
+            val d = app.store.load(b.id)
+            if (b.kind != null) assertTrue(b.id, d.cards.isNotEmpty())
+            if (b.kind == CardKind.KANJI) assertTrue(b.id, d.cards.all { it.meaning.isNotEmpty() || it.on.isNotEmpty() || it.kun.isNotEmpty() })
+        }
+        assertEquals(367, app.store.load("jlpt_kanji_n2").cards.size)
+    }
+}
+
+/** Boots MainActivity and taps through every tab, a study session, the dictionary and a detail page. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class UiSmokeTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    private fun idle() {
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun nodes(text: String, substring: Boolean = false): SemanticsNodeInteractionCollection =
+        rule.onAllNodesWithText(text, substring = substring)
+
+    private fun waitFor(text: String, substring: Boolean = false, timeout: Long = 60_000) {
+        val end = System.currentTimeMillis() + timeout
+        while (nodes(text, substring).fetchSemanticsNodes().isEmpty()) {
+            idle()
+            rule.mainClock.advanceTimeBy(50)
+            Thread.sleep(20)
+            if (System.currentTimeMillis() > end) throw AssertionError("timed out waiting for \"$text\"")
+        }
+    }
+
+    private fun tap(text: String, last: Boolean = false) {
+        waitFor(text)
+        if (last) nodes(text).onLast().performClick() else nodes(text).onFirst().performClick()
+        idle()
+    }
+
+    private fun back() {
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        idle()
+    }
+
+    @Test
+    fun walkThroughTheApp() {
+        // 勉強 is the start tab
+        waitFor("開始", timeout = 120_000)
+        waitFor("Stickyモード")
+
+        // a few answers in a study session, then quit and close the summary
+        tap("開始")
+        tap("答えを見る")
+        tap("わかる")
+        tap("答えを見る")
+        tap("わからない")
+        tap("答えを見る")
+        tap("余裕")
+        back()
+        tap("閉じる")
+
+        // SRS mode switch
+        tap("SRSモード")
+        waitFor("復習", substring = true)
+
+        // 一覧: open the first sticky's detail
+        tap("一覧")
+        val first = ApplicationProvider.getApplicationContext<StickyApp>().assets.open("decks/jlpt_kanji_n5.txt")
+            .bufferedReader().readLine().trim()
+        tap(first)
+        waitFor("関連")
+        back()
+
+        // tile view
+        tap("Flip")
+        waitFor(first)
+        tap("Flip")
+
+        // 履歴 after the session
+        tap("履歴")
+        waitFor("平均時間", substring = true)
+
+        // 辞書: romaji search, open the word
+        tap("辞書")
+        rule.onNode(hasSetTextAction()).performTextInput("kakuho")
+        waitFor("確保")
+        tap("確保")
+        waitFor("例文")
+        back()
+
+        // 翻訳
+        tap("翻訳")
+        rule.onNode(hasSetTextAction()).performTextInput("昨日、本を読んでいました")
+        tap("翻訳", last = true)
+        waitFor("読んでいました")
+
+        // 設定 → SRS page
+        tap("設定", last = true)
+        tap("SRS")
+        waitFor("待ち時間", substring = true)
+        back()
+    }
+}

@@ -52,23 +52,26 @@ class DictDb private constructor(private val db: SQLiteDatabase) {
         fun open(ctx: Context, onProgress: (Float) -> Unit = {}): DictDb {
             val f = File(ctx.filesDir, "dict.db")
             val ver = File(ctx.filesDir, "dict.version")
-            val assetLen = try {
-                ctx.assets.openFd(ASSET).use { it.length }
+            // The Android build un-gzips assets/*.gz into a plain (deflated) asset, so accept both.
+            val names = ctx.assets.list("")?.toSet().orEmpty()
+            val gz = ASSET in names
+            val name = if (gz) ASSET else "dict.db"
+            val total = try {
+                ctx.assets.open(name).use { it.available().toLong() }
             } catch (e: Exception) {
                 -1L
             }
-            val want = "$VERSION:$assetLen"
+            val want = "$VERSION:$name:$total"
             val have = if (ver.exists()) ver.readText() else ""
             if (!f.exists() || have != want) {
                 val tmp = File(ctx.filesDir, "dict.db.tmp")
-                ctx.assets.open(ASSET).use { raw ->
-                    val counting = CountingStream(raw) { n -> if (assetLen > 0) onProgress(n.toFloat() / assetLen) }
-                    GZIPInputStream(counting, 1 shl 16).use { gz ->
-                        tmp.outputStream().use { out -> gz.copyTo(out, 1 shl 16) }
-                    }
+                ctx.assets.open(name).use { raw ->
+                    val counting = CountingStream(raw) { n -> if (total > 0) onProgress((n.toFloat() / total).coerceAtMost(0.99f)) }
+                    val input = if (gz) GZIPInputStream(counting, 1 shl 16) else counting
+                    input.use { inp -> tmp.outputStream().use { out -> inp.copyTo(out, 1 shl 16) } }
                 }
                 if (f.exists()) f.delete()
-                tmp.renameTo(f)
+                if (!tmp.renameTo(f)) throw java.io.IOException("could not install the dictionary")
                 ver.writeText(want)
             }
             val db = SQLiteDatabase.openDatabase(

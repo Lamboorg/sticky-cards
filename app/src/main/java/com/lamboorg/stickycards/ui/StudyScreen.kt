@@ -31,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,7 +62,6 @@ import com.lamboorg.stickycards.data.StudyMode
 import com.lamboorg.stickycards.study.Answer
 import com.lamboorg.stickycards.study.Scheduler
 import com.lamboorg.stickycards.study.StudySession
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -263,7 +261,6 @@ fun SessionScreen(s: AppState, sess: StudySession) {
     var tick by remember(sess) { mutableIntStateOf(0) }
     var summary by remember(sess) { mutableStateOf(false) }
     var writeMistakes by remember(sess) { mutableIntStateOf(-1) }
-    var elapsed by remember(sess) { mutableLongStateOf(0L) }
     val dx = remember(sess) { Animatable(0f) }
     val dy = remember(sess) { Animatable(0f) }
     val density = LocalDensity.current
@@ -303,10 +300,6 @@ fun SessionScreen(s: AppState, sess: StudySession) {
             s.endSession()
             s.toast(if (sess.mode == StudyMode.SRS) "今日の復習はもうありません" else "全部★です！")
         }
-        while (true) {
-            delay(1000)
-            elapsed = System.currentTimeMillis() - sess.startedAt
-        }
     }
     val c = card
     val style = if (c != null) effectiveStyle(d.style, c) else 0
@@ -326,6 +319,7 @@ fun SessionScreen(s: AppState, sess: StudySession) {
             Spacer(Modifier.width(10.dp))
             val pct = if (sess.answered == 0) 0 else sess.correct * 100 / sess.answered
             Text("${sess.correct}/${sess.answered}  ($pct%)", color = Color.White, fontSize = 17.sp, modifier = Modifier.weight(1f))
+            val elapsed = remember(tick) { System.currentTimeMillis() - sess.startedAt }
             val mm = elapsed / 60_000
             val ss = (elapsed / 1000) % 60
             Text("%d:%02d".format(mm, ss), color = Color(0xFFBBBBBB), fontSize = 16.sp)
