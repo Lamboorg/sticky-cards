@@ -1,0 +1,62 @@
+{
+ "version": 1796728979,
+ "voice": "VOICEVOX:九州そら",
+ "packs": [
+  {
+   "id": "n5",
+   "name": "JLPT Vocab N5",
+   "file": "n5.zip",
+   "bytes": 2466936,
+   "files": 953,
+   "words": 717
+  },
+  {
+   "id": "n4",
+   "name": "JLPT Vocab N4",
+   "file": "n4.zip",
+   "bytes": 2520103,
+   "files": 908,
+   "words": 663
+  },
+  {
+   "id": "n3",
+   "name": "JLPT Vocab N3",
+   "file": "n3.zip",
+   "bytes": 8105453,
+   "files": 2972,
+   "words": 2139
+  },
+  {
+   "id": "n2",
+   "name": "JLPT Vocab N2",
+   "file": "n2.zip",
+   "bytes": 6816150,
+   "files": 2248,
+   "words": 1809
+  },
+  {
+   "id": "n1",
+   "name": "JLPT Vocab N1",
+   "file": "n1.zip",
+   "bytes": 10356614,
+   "files": 3391,
+   "words": 2699
+  },
+  {
+   "id": "kanji",
+   "name": "漢字の読み",
+   "file": "kanji.zip",
+   "bytes": 28139694,
+   "files": 2383,
+   "words": 2383
+  },
+  {
+   "id": "extra",
+   "name": "その他の言葉（辞書）",
+   "file": "extra.zip",
+   "bytes": 35172423,
+   "files": 10871,
+   "words": 8972
+  }
+ ]
+}
