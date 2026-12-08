@@ -44,6 +44,8 @@ class DataTest {
         assertTrue(toks.joinToString { it.text + "/" + it.base }, toks.any { it.base == "言う" })
         assertTrue(toks.joinToString { it.text + "/" + it.base }, toks.any { it.base == "読む" })
         assertTrue(toks.any { it.text == "私" && it.known })
+        assertTrue(toks.joinToString { it.text }, toks.any { it.text == "ダニエル" })
+        assertTrue(toks.joinToString { it.text }, toks.any { it.text == "と" })
 
         for (b in app.store.catalog) {
             val d = app.store.load(b.id)
@@ -151,7 +153,7 @@ class UiSmokeTest {
 
         // 設定 → SRS page
         tap("設定", last = true)
-        tap("SRS")
+        tap("SRS", last = true)
         waitFor("待ち時間", substring = true)
         back()
     }
