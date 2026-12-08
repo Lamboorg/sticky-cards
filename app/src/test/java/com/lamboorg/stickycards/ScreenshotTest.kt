@@ -2,14 +2,11 @@ package com.lamboorg.stickycards
 
 import android.graphics.Bitmap
 import android.os.Looper
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -58,8 +55,15 @@ class ScreenshotTest {
 
     private fun shot(name: String) {
         settle(1500)
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
-        File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        var bmp: Bitmap? = null
+        rule.activityRule.scenario.onActivity { act ->
+            val v = act.window.decorView
+            val b = Bitmap.createBitmap(v.width.coerceAtLeast(1), v.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            v.draw(android.graphics.Canvas(b))
+            bmp = b
+        }
+        val b = bmp ?: return
+        File(outDir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private fun back() {
