@@ -74,7 +74,15 @@ class UiSmokeTest {
             idle()
             rule.mainClock.advanceTimeBy(50)
             Thread.sleep(20)
-            if (System.currentTimeMillis() > end) throw AssertionError("timed out waiting for \"$text\"")
+            if (System.currentTimeMillis() > end) {
+                val shown = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().flatMap { root ->
+                    fun walk(n: androidx.compose.ui.semantics.SemanticsNode): List<String> =
+                        (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.map { it.text } ?: emptyList()) +
+                            n.children.flatMap { walk(it) }
+                    walk(root)
+                }
+                throw AssertionError("timed out waiting for \"$text\"; on screen: ${shown.take(80)}")
+            }
         }
     }
 
