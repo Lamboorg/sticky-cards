@@ -182,12 +182,16 @@ def main():
     ap.add_argument('--kanjialive')
     ap.add_argument('--kadata')
     ap.add_argument('--engine')
-    ap.add_argument('--out', required=True)
+    ap.add_argument('--out', help='build the packs here')
+    ap.add_argument('--render', help='only render this shard\'s files into this dir (no packs)')
+    ap.add_argument('--shard', default='0/1', help='i/N: render the files whose id hashes to i')
+    ap.add_argument('--merge', help='dir(s) of rendered files (comma separated): build the packs from them')
     ap.add_argument('--limit', type=int, default=0, help='only N words per deck (testing)')
     ap.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
     a = ap.parse_args()
 
-    os.makedirs(a.out, exist_ok=True)
+    if a.out:
+        os.makedirs(a.out, exist_ok=True)
     work = tempfile.mkdtemp(prefix='scaudio-')
     assets = os.path.join(a.app, 'app/src/main/assets')
 
@@ -255,7 +259,7 @@ def main():
                     return path
         return None
 
-    vv = Voicevox(a.engine) if a.engine else None
+    vv = Voicevox(a.engine) if (a.engine and not a.merge) else None
 
     # ---- plan the packs
     index = []          # word, reading, kind, pack, file
@@ -306,7 +310,7 @@ def main():
             x = x.replace('.', '').replace('-', '').strip()
             if x and x not in kun:
                 kun.append(x)
-        parts = (on + kun)[:6]
+        parts = (on + kun)[:5]
         if not parts:
             continue
         text = '、'.join(parts)
@@ -328,14 +332,23 @@ def main():
           f'and {sum(j[0] == "kanji" for j in jobs)} kanji to synthesise)', flush=True)
 
     # ---- render
-    outdir = os.path.join(work, 'files')
+    si, sn = (int(x) for x in a.shard.split('/'))
+    if a.render:
+        outdir = a.render
+        jobs = [j for j in jobs if int(j[2], 16) % sn == si]
+        print(f'shard {si}/{sn}: {len(jobs)} jobs', flush=True)
+    else:
+        outdir = os.path.join(work, 'files')
     os.makedirs(outdir, exist_ok=True)
     failed = set()
     how = {'text': 0, 'kana': 0}
+    voice_name = vv.name if vv else None
 
     def run(job):
         kind, pack, fid, spec = job
         dst = os.path.join(outdir, fid + '.ogg')
+        if os.path.exists(dst):
+            return fid, True
         if kind == 'rec':
             ok = transcode(spec, dst)
         else:
@@ -353,28 +366,46 @@ def main():
                 os.remove(wav)
         return fid, ok
 
-    done = 0
-    t0 = time.time()
-    rec_jobs = [j for j in jobs if j[0] == 'rec']
-    syn_jobs = [j for j in jobs if j[0] != 'rec']
-    with ThreadPoolExecutor(a.jobs) as ex:
-        for fid, ok in ex.map(run, rec_jobs):
-            done += 1
-            if not ok:
-                failed.add(fid)
-    with ThreadPoolExecutor(3) as ex:
-        for fid, ok in ex.map(run, syn_jobs):
-            done += 1
-            if not ok:
-                failed.add(fid)
-            if done % 250 == 0:
-                print(f'  {done}/{len(jobs)} ({time.time() - t0:.0f}s)', flush=True)
-    print(f'rendered {len(jobs) - len(failed)}/{len(jobs)}, failed {len(failed)}; voicevox from text {how["text"]}, from kana {how["kana"]}', flush=True)
+    if a.merge:
+        dirs = [d for d in a.merge.split(',') if d]
+        outdir = dirs[0]
+        for d in dirs[1:]:
+            for fn in os.listdir(d):
+                if not os.path.exists(os.path.join(outdir, fn)):
+                    shutil.copy(os.path.join(d, fn), os.path.join(outdir, fn))
+        vf = os.path.join(outdir, 'voice.txt')
+        voice_name = open(vf, encoding='utf-8').read().strip() if os.path.exists(vf) else None
+        failed = {j[2] for j in jobs if not os.path.exists(os.path.join(outdir, j[2] + '.ogg'))}
+    else:
+        done = 0
+        t0 = time.time()
+        rec_jobs = [j for j in jobs if j[0] == 'rec']
+        syn_jobs = [j for j in jobs if j[0] != 'rec']
+        with ThreadPoolExecutor(a.jobs) as ex:
+            for fid, ok in ex.map(run, rec_jobs):
+                done += 1
+                if not ok:
+                    failed.add(fid)
+        print(f'recordings done ({time.time() - t0:.0f}s)', flush=True)
+        with ThreadPoolExecutor(2) as ex:
+            for fid, ok in ex.map(run, syn_jobs):
+                done += 1
+                if not ok:
+                    failed.add(fid)
+                if done % 100 == 0:
+                    print(f'  {done}/{len(jobs)} ({time.time() - t0:.0f}s)', flush=True)
+        if voice_name:
+            with open(os.path.join(outdir, 'voice.txt'), 'w', encoding='utf-8') as f:
+                f.write(voice_name)
+    print(f'rendered {len(jobs) - len(failed)}/{len(jobs)}, missing {len(failed)}; voicevox from text {how["text"]}, from kana {how["kana"]}', flush=True)
+    if a.render:
+        shutil.rmtree(work, ignore_errors=True)
+        return
 
     # ---- packs
     index = [row for row in index if row[4] not in failed and os.path.exists(os.path.join(outdir, row[4] + '.ogg'))]
     names = dict(packs + [('kanji', '漢字の読み'), ('extra', 'その他の言葉（辞書）')])
-    manifest = {'version': int(time.time()), 'voice': f'VOICEVOX:{vv.name}' if vv else None, 'packs': []}
+    manifest = {'version': int(time.time()), 'voice': f'VOICEVOX:{voice_name}' if voice_name else None, 'packs': []}
     for pid in [p for p, _ in packs] + ['kanji', 'extra']:
         fids = sorted({row[4] for row in index if row[3] == pid})
         if not fids:
