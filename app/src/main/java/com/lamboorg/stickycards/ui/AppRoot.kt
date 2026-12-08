@@ -54,6 +54,7 @@ fun AppRoot(s: AppState) {
             }
             if (s.listSettings) Overlay { ListSettingsScreen(s) }
             if (s.srsSettings) Overlay { SrsSettingsScreen(s) }
+            if (s.audioScreen) Overlay { AudioScreen(s) }
             s.session?.let { sess -> Overlay(bg = ChartBg) { SessionScreen(s, sess) } }
             s.article?.let { a -> Overlay(bg = SheetBg) { ArticleScreen(s, a) } }
             if (s.details.isNotEmpty()) {
@@ -62,6 +63,7 @@ fun AppRoot(s: AppState) {
             }
             if (s.library) Overlay { LibraryScreen(s) }
             if (s.addDialog) AddStickyDialog(s)
+            s.packPrompt?.let { p -> PackPrompt(s, p) }
         }
         s.message?.let { m ->
             Box(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {

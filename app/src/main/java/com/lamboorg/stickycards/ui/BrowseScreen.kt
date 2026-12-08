@@ -405,7 +405,7 @@ private fun CardMenu(s: AppState, d: Deck, card: Card, expanded: Boolean, onDism
             s.changed()
             onDismiss()
         })
-        DropdownMenuItem(text = { Text("音声") }, onClick = { s.speak(if (card.kind == CardKind.KANJI) card.q else card.reading.ifEmpty { card.q }); onDismiss() })
+        DropdownMenuItem(text = { Text("音声") }, onClick = { s.speakCard(card); onDismiss() })
         DropdownMenuItem(text = { Text("削除", color = Color(0xFFE53935)) }, onClick = {
             d.cards.removeAll { it.key == card.key }
             d.states.remove(card.key)

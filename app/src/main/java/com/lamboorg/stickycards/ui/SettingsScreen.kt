@@ -131,8 +131,13 @@ fun SettingsScreen(s: AppState) {
             SwitchRow("細かい「関連」を隠す", st.hideMinorRelated, StudyAccent, "よく使う言葉だけ表示") { st.hideMinorRelated = it }
             NavRow("SRS", null, StudyAccent) { s.srsSettings = true }
 
-            SectionHeader("その他")
+            SectionHeader("音声")
+            val voice = s.app.voice
+            val installed = remember(voice.installedRev, voice.packs) { voice.packs.count { voice.isInstalled(it.id) } }
+            NavRow("音声パック（本物の声）", if (voice.packs.isEmpty()) null else "$installed/${voice.packs.size}", OtherAccent) { s.audioScreen = true }
             NavRow("自動音声", listOf("なし", "1回再生", "2回再生")[st.autoAudio.coerceIn(0, 2)], OtherAccent) { dialog = "audio" }
+
+            SectionHeader("その他")
             SwitchRow("ミニアニメーション", st.miniAnim, OtherAccent, "詳細で書き順を動かす") { st.miniAnim = it }
             SwitchRow("一覧のアイコン", st.listBadge, OtherAccent, "一覧タブにStickyの数を表示") { st.listBadge = it }
             NavRow("現在の一覧の設定を標準にする", null, OtherAccent) {
@@ -168,8 +173,10 @@ fun SettingsScreen(s: AppState) {
         "about" -> InfoDialog(
             "データの出典",
             "辞書: JMdict、漢字: KANJIDIC2（EDRDG、CC BY-SA 4.0）\n書き順: KanjiVG（Ulrich Apel、CC BY-SA 3.0）\n" +
-                "例文: Tanaka Corpus / Tatoeba（CC BY 2.0 FR）\nJLPTのレベル: kanji-data（David Gouveia）、" +
-                "JLPT単語: open-anki-jlpt-decks（Jonathan Wallerのリスト、CC BY）\nニュース: BBC News Japan / NHKのRSS\n\n" +
+                "例文: Tanaka Corpus / Tatoeba（CC BY 2.0 FR）\nJLPTのレベル: kanji-data（David Gouveia）\n" +
+                "JLPT単語: open-anki-jlpt-decks（Jonathan Wallerのリスト、CC BY）\nニュース: BBC News Japan / NHKのRSS\n" +
+                "録音: Kanji alive（CC BY 4.0）、WaniKani / Tofugu（CC BY-SA 4.0）\n" +
+                "音声合成: ${s.app.voice.voiceCredit ?: "VOICEVOX:九州そら"}\n\n" +
                 "StickyStudy（Justin Nightingale）にインスパイアされた個人用アプリです。",
             close,
         )
@@ -179,7 +186,7 @@ fun SettingsScreen(s: AppState) {
         "style" -> ChoiceDialog("スタイル", STYLES.mapIndexed { i, t -> "$t　${STYLE_HELP[i]}" }, d.style, null, close) {
             d.style = it; s.changed()
         }
-        "audio" -> ChoiceDialog("自動音声", listOf("なし", "1回再生", "2回再生"), st.autoAudio, "言葉とかなは答えを見た時に読み上げます。日本語の音声エンジン（TTS）が必要です。", close) { st.autoAudio = it }
+        "audio" -> ChoiceDialog("自動音声", listOf("なし", "1回再生", "2回再生"), st.autoAudio, "言葉とかなは答えを見た時に読み上げます（音声パックの本物の声、なければ端末の音声合成）。", close) { st.autoAudio = it }
         "accuracy" -> ChoiceDialog("手書きの時の正確さ", listOf("低い", "普通", "高い"), st.writeAccuracy, null, close) { st.writeAccuracy = it }
         "dark" -> ChoiceDialog("ダークモード", listOf("切", "入", "自動（スマホに合わせる）"), st.darkMode, null, close) { st.darkMode = it }
         "goal" -> GoalDialog(s, d, close)

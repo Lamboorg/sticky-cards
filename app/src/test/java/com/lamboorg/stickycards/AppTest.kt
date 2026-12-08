@@ -54,6 +54,15 @@ class DataTest {
             if (b.kind == CardKind.KANJI) assertTrue(b.id, d.cards.all { it.meaning.isNotEmpty() || it.on.isNotEmpty() || it.kun.isNotEmpty() })
         }
         assertEquals(367, app.store.load("jlpt_kanji_n2").cards.size)
+
+        // voice index: standard recording first, Kansai only when allowed, kanji readings clip
+        val dir = java.io.File(app.filesDir, "audio").apply { mkdirs() }
+        java.io.File(dir, "index.tsv").writeText("会う\tあう\tk\tn5\taaa\n会う\tあう\ts\tn5\tbbb\n確保\tかくほ\tv\tn2\tccc\n確\t\tK\tkanji\tddd\n")
+        val v = com.lamboorg.stickycards.data.Voice(app)
+        assertEquals(listOf('s', 'k'), v.clipsFor("会う", "あう", emptyList(), true).map { it.kind })
+        assertEquals(listOf('s'), v.clipsFor("会う", "あう", emptyList(), false).map { it.kind })
+        assertEquals("ccc", v.clipsFor("確保", "カクホ", emptyList(), false).first().file)
+        assertEquals("ddd", v.kanjiClip("確")!!.file)
     }
 }
 

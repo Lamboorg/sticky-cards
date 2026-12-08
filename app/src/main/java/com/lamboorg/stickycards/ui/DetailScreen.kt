@@ -90,7 +90,7 @@ fun DetailScreen(s: AppState, top: Detail, depth: Int) {
                         if (i == 0) {
                             if (s.settings.saveToSaved) s.saveCardTo(DeckStore.SAVED, c) else picker = c
                         } else {
-                            s.speak(if (c.kind == CardKind.KANJI) c.q else c.reading.ifEmpty { c.q })
+                            s.speakCard(c)
                         }
                     },
                     Modifier.width(190.dp), height = 40.dp, bg = Color(0xFF4F86BF), textColor = Color(0xFF10233D),

@@ -42,7 +42,13 @@ way. Share text from any app to Sticky Cards to open it in 翻訳.
 **設定** — import / export, reset, remove duplicates, transfer progress between decks, all the study options,
 SRS intervals, backup to a file (e.g. into Proton Drive), dark mode.
 
-Audio uses the phone's text-to-speech engine. GrapheneOS ships none, so install a Japanese TTS voice if you want 音声.
+**音声** — real voices, downloaded in packs (設定 → 音声パック, then offline):
+native recordings from Kanji alive and WaniKani first; words with no recording and every kanji's readings are
+VOICEVOX (九州そら). Packs are built by `tools/audio/build_audio.py` on CI and published on the `audio` branch.
+A clip is only used when its reading matches the dictionary reading, and VOICEVOX clips are only kept when the
+engine's pronunciation equals the dictionary reading (otherwise they're made from the kana), so readings are never
+wrong. WaniKani's female voice has a Kansai accent; that can be switched off. If a word has no clip, the phone's TTS
+(if any) is given the kana, not the kanji.
 
 ## Building
 
@@ -62,6 +68,8 @@ Signing uses the `LAMBOORG_KEYSTORE_*` secrets if they exist, otherwise the dev 
 - Example sentences — Tanaka Corpus / Tatoeba, CC BY 2.0 FR
 - JLPT kanji levels — [kanji-data](https://github.com/davidluzgouveia/kanji-data)
 - JLPT vocabulary — [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) (Jonathan Waller's lists, CC BY)
+- Recordings — [Kanji alive](https://kanjialive.com) (CC BY 4.0) and [WaniKani / Tofugu](https://github.com/tofugu/japanese-vocabulary-pronunciation-audio) (CC BY-SA 4.0); trimmed, loudness-normalised and re-encoded
+- Synthesised voice — VOICEVOX:九州そら
 
 The dictionary database is a derivative of these and is shared under CC BY-SA 4.0.
 Not affiliated with StickyStudy; this is a personal re-creation of the idea for Android.

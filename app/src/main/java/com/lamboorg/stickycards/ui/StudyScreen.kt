@@ -303,11 +303,10 @@ fun SessionScreen(s: AppState, sess: StudySession) {
     }
     val c = card
     val style = if (c != null) effectiveStyle(d.style, c) else 0
-    val speakText = c?.let { if (it.kind == CardKind.KANJI) it.q else it.reading.ifEmpty { it.q } } ?: ""
     LaunchedEffect(c, step) {
         if (c == null) return@LaunchedEffect
         val revealNow = step == 2 || (style == 5 && step == 0)
-        if (revealNow && st.autoAudio > 0 && (c.kind != CardKind.KANJI || style == 5)) s.app.speaker.speak(speakText, st.autoAudio)
+        if (revealNow && st.autoAudio > 0 && (c.kind != CardKind.KANJI || style == 5)) s.speakCard(c, st.autoAudio)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -488,7 +487,7 @@ private fun CardFace(s: AppState, c: Card, style: Int, step: Int, mistakes: Int,
         val showMeaning = reveal || style == 2
         if (style == 5 && !reveal) {
             Box(Modifier.size(96.dp).clip(RoundedCornerShape(50)).background(Color(0xFFEEEEEE)).clickable {
-                s.speak(if (c.kind == CardKind.KANJI) c.q else c.reading.ifEmpty { c.q })
+                s.speakCard(c)
             }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.SPEAKER, Accent, Modifier.size(54.dp)) }
         }
         if (showQ) {

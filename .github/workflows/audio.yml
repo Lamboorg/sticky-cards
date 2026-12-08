@@ -1,0 +1,63 @@
+# Builds the voice packs (real recordings + VOICEVOX for the gaps) and publishes them on the `audio` branch,
+# where the app downloads them from (設定 → 音声パック).
+name: Voice packs
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/audio/**', '.github/workflows/audio.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: audio
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    services:
+      voicevox:
+        image: voicevox/voicevox_engine:cpu-latest
+        ports:
+          - 50021:50021
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+
+      - name: Sources (WaniKani/Tofugu, Kanji alive)
+        run: |
+          git clone -q --depth 1 https://github.com/tofugu/japanese-vocabulary-pronunciation-audio.git /tmp/tofugu
+          curl -fsSL -o /tmp/ka.zip https://media.kanjialive.com/examples_audio/audio-opus.zip
+          mkdir -p /tmp/ka && unzip -q /tmp/ka.zip -d /tmp/ka
+          KA_DIR=$(dirname "$(find /tmp/ka -name '*.opus' | head -1)")
+          echo "KA_DIR=$KA_DIR" >> "$GITHUB_ENV"
+          echo "Kanji alive files: $(ls "$KA_DIR" | wc -l)"
+          curl -fsSL -o /tmp/ka_data.csv https://raw.githubusercontent.com/kanjialive/kanji-data-media/master/language-data/ka_data.csv
+
+      - name: Build packs
+        run: |
+          python tools/audio/build_audio.py --app . --tofugu /tmp/tofugu --pitch tools/audio/tofugu_pitch.tsv \
+            --kanjialive "$KA_DIR" --kadata /tmp/ka_data.csv --engine http://127.0.0.1:50021 --out /tmp/out
+          ls -la /tmp/out
+
+      - name: Publish to the audio branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd /tmp/out
+          git init -q -b audio
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Voice packs from ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" audio

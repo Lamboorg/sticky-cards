@@ -60,6 +60,8 @@ class Settings(context: Context) {
 
     // その他
     var autoAudio: Int by PrefInt(sp, "autoAudio", 1)        // 0 なし, 1 1回再生, 2 2回再生
+    var kansaiVoice: Boolean by PrefBool(sp, "kansaiVoice", true)
+    var ttsFallback: Boolean by PrefBool(sp, "ttsFallback", true)
     var miniAnim: Boolean by PrefBool(sp, "miniAnim", true)
     var listBadge: Boolean by PrefBool(sp, "listBadge", true)
     var saveToSaved: Boolean by PrefBool(sp, "saveToSaved", false)

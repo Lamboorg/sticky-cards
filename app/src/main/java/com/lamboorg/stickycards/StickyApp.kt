@@ -5,6 +5,7 @@ import com.lamboorg.stickycards.data.DeckStore
 import com.lamboorg.stickycards.data.DictDb
 import com.lamboorg.stickycards.data.Settings
 import com.lamboorg.stickycards.data.Speaker
+import com.lamboorg.stickycards.data.Voice
 
 class StickyApp : Application() {
     lateinit var settings: Settings
@@ -12,6 +13,8 @@ class StickyApp : Application() {
     lateinit var store: DeckStore
         private set
     lateinit var speaker: Speaker
+        private set
+    lateinit var voice: Voice
         private set
 
     @Volatile
@@ -26,6 +29,7 @@ class StickyApp : Application() {
         settings = Settings(this)
         store = DeckStore(this) { dict }
         speaker = Speaker(this)
+        voice = Voice(this)
     }
 
     /** Unpacks the dictionary on first launch. Blocking: call from a background thread. */
