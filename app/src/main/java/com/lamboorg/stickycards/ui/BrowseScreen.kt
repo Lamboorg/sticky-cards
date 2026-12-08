@@ -8,9 +8,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,10 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -60,7 +52,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -148,7 +139,7 @@ fun BrowseScreen(s: AppState) {
                 Text(if (d.cards.isEmpty()) "このデックは空です。＋で追加できます" else "該当なし", color = pal.sub)
             }
         } else if (opts.tile) {
-            TileView(s, d, items)
+            StickyMap(s, d, items)
         } else {
             ListView(s, d, items)
         }
@@ -304,80 +295,7 @@ private fun ColourMap(items: List<BrowseItem>, first: Int, visible: Int, onJump:
 }
 
 @Composable
-private fun TileView(s: AppState, d: Deck, items: List<BrowseItem>) {
-    val opts = d.browse
-    val cols = opts.zoom.coerceIn(3, 15)
-    val state = rememberLazyGridState()
-    var menuFor by remember { mutableIntStateOf(-1) }
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(cols),
-        state = state,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFB8B8B8))
-            .pointerInput(cols) {
-                // pinch to zoom: changes the number of columns
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    var acc = 1f
-                    do {
-                        val event = awaitPointerEvent()
-                        if (event.changes.count { it.pressed } >= 2) {
-                            acc *= event.calculateZoom()
-                            val cur = d.browse.zoom
-                            if (acc > 1.3f && cur > 3) { d.browse = d.browse.copy(zoom = cur - 1); s.changed(); acc = 1f }
-                            if (acc < 0.77f && cur < 15) { d.browse = d.browse.copy(zoom = cur + 1); s.changed(); acc = 1f }
-                            event.changes.forEach { if (it.positionChanged()) it.consume() }
-                        }
-                    } while (event.changes.any { it.pressed })
-                }
-            },
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        itemsIndexed(items, key = { _, it -> it.index }) { pos, item ->
-            Box {
-                Tile(item, opts.numbers, cols,
-                    onClick = { s.details.add(Detail.Cards(items.map { it.card }, pos)) },
-                    onLong = { menuFor = item.index })
-                CardMenu(s, d, item.card, expanded = menuFor == item.index, onDismiss = { menuFor = -1 })
-            }
-        }
-    }
-}
-
-@Composable
-private fun Tile(item: BrowseItem, numbers: Boolean, cols: Int, onClick: () -> Unit, onLong: () -> Unit) {
-    val c = item.card
-    val big = (150f / cols).coerceIn(10f, 48f)
-    Column(
-        Modifier
-            .aspectRatio(0.86f)
-            .background(Color(0xFFFCFCFC))
-            .combinedClickable(onClick = onClick, onLongClick = onLong),
-    ) {
-        Box(Modifier.fillMaxWidth().height((big * 0.42f).dp.coerceAtLeast(5.dp)).background(levelColor(item.level)), contentAlignment = Alignment.Center) {
-            if (numbers && cols <= 12) Text("${item.index + 1}", fontSize = (big * 0.28f).sp, color = onLevel(item.level), maxLines = 1)
-        }
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            Text(
-                c.q, color = Color(0xFF222222), maxLines = 1, overflow = TextOverflow.Clip,
-                fontSize = (if (c.q.length <= 1) big else big * 1.6f / c.q.length.coerceAtLeast(2)).sp,
-            )
-        }
-        if (cols <= 12) {
-            val r = if (c.kind == CardKind.KANJI) c.on.split('、').firstOrNull().orEmpty().ifEmpty { fmtKun(c.kun.split('、').first()) } else c.reading
-            Text(
-                r, fontSize = (big * 0.26f).coerceAtLeast(7f).sp, color = Color(0xFF666666), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 2.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun CardMenu(s: AppState, d: Deck, card: Card, expanded: Boolean, onDismiss: () -> Unit) {
+internal fun CardMenu(s: AppState, d: Deck, card: Card, expanded: Boolean, onDismiss: () -> Unit) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuItem(
             text = {
@@ -421,13 +339,21 @@ private fun CardMenu(s: AppState, d: Deck, card: Card, expanded: Boolean, onDism
 @Composable
 fun ListSettingsScreen(s: AppState) {
     val d = s.deck ?: return
+    @Suppress("UNUSED_VARIABLE") val rev = s.rev  // deck fields aren't state; this redraws after s.changed()
     val pal = LocalPal.current
-    BackHandler { s.listSettings = false }
-    var range by remember { mutableIntStateOf(-1) }
+    var page by remember { mutableStateOf("") }
     val o = d.browse
     fun set(n: com.lamboorg.stickycards.data.BrowseOpts) { d.browse = n; s.changed() }
+    val contentLabels = listOf("英語とカナ", "英語", "カナ", "なし")
+    when (page) {
+        "content" -> return ChoicePage("内容", "Listの画面", contentLabels, o.content.coerceIn(0, 3), null, null, { page = "" }) { set(o.copy(content = it)) }
+        "range0" -> return RangePage(s, d, 0) { page = "" }
+        "range1" -> return RangePage(s, d, 1) { page = "" }
+        "range2" -> return RangePage(s, d, 2) { page = "" }
+    }
+    BackHandler { s.listSettings = false }
     Column(Modifier.fillMaxSize()) {
-        TopBar(left = { BackButton(onClick = { s.listSettings = false }) }, center = { TitleText("Listの画面") })
+        TopBar(left = { BackButton("一覧", onClick = { s.listSettings = false }) }, center = { TitleText("Listの画面") })
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             SectionHeader("ソート")
             Box(Modifier.fillMaxWidth().background(pal.row).padding(12.dp)) {
@@ -458,11 +384,17 @@ fun ListSettingsScreen(s: AppState) {
                                 .clickable { set(o.copy(filter = value)) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                l, fontSize = 15.sp,
-                                color = if (i in 1..5) onLevel(i - 1).copy(alpha = if (sel) 1f else 0.6f) else pal.text,
-                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                            )
+                            if (i == 5) {
+                                Canvas(Modifier.size(16.dp)) {
+                                    drawPath(starPath(size.width / 2, size.height / 2, size.minDimension / 2), onLevel(4).copy(alpha = if (sel) 1f else 0.6f))
+                                }
+                            } else {
+                                Text(
+                                    l, fontSize = 15.sp,
+                                    color = if (i in 1..5) onLevel(i - 1).copy(alpha = if (sel) 1f else 0.6f) else pal.text,
+                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                                )
+                            }
                             if (sel && i in 1..5) {
                                 Box(Modifier.fillMaxSize().padding(2.dp).clip(RoundedCornerShape(5.dp)).background(Color(0x33000000)))
                             }
@@ -472,31 +404,23 @@ fun ListSettingsScreen(s: AppState) {
             }
             SectionHeader("STICKY")
             SwitchRow("数字を表示", o.numbers) { set(o.copy(numbers = it)) }
-            var contentMenu by remember { mutableStateOf(false) }
-            val contentLabels = listOf("英語とカナ", "英語", "カナ", "なし")
-            Box {
-                NavRow("内容", contentLabels[o.content.coerceIn(0, 3)]) { contentMenu = true }
-                DropdownMenu(expanded = contentMenu, onDismissRequest = { contentMenu = false }) {
-                    contentLabels.forEachIndexed { i, l ->
-                        DropdownMenuItem(text = { Text(l) }, onClick = { set(o.copy(content = i)); contentMenu = false })
-                    }
-                }
-            }
+            NavRow("内容", contentLabels[o.content.coerceIn(0, 3)]) { page = "content" }
             Box(Modifier.fillMaxWidth().background(pal.row).padding(12.dp)) {
-                Segmented(listOf("コピー", "移動", "削除"), -1, { range = it }, Modifier.fillMaxWidth(), height = 40.dp)
+                Segmented(listOf("コピー", "移動", "削除"), -1, { page = "range$it" }, Modifier.fillMaxWidth(), height = 40.dp)
             }
             SectionHeader("その他")
-            SliderRow("ズーム（タイルの列）", o.zoom, 3..15, { "${it}列" }) { set(o.copy(zoom = it)) }
+            SliderRow("Flipの大きさ（横に並ぶ数）", o.zoom, 2..15, { "${it}枚" }) { set(o.copy(zoom = it)) }
             SwitchRow("自動に幅を設定", o.autoWidth) { set(o.copy(autoWidth = it)) }
             Spacer(Modifier.height(40.dp))
         }
     }
-    if (range >= 0) RangeDialog(s, d, range) { range = -1 }
 }
 
-/** コピー / 移動 / 削除 for a range of stickies (by their numbers). */
+/** コピー / 移動 / 削除 for a range of stickies (by their numbers), as a page. */
 @Composable
-private fun RangeDialog(s: AppState, d: Deck, action: Int, onDone: () -> Unit) {
+private fun RangePage(s: AppState, d: Deck, action: Int, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    val pal = LocalPal.current
     var from by remember { mutableStateOf("1") }
     var to by remember { mutableStateOf(d.cards.size.toString()) }
     var decks by remember { mutableStateOf<List<DeckInfo>>(emptyList()) }
@@ -505,72 +429,65 @@ private fun RangeDialog(s: AppState, d: Deck, action: Int, onDone: () -> Unit) {
         decks = withContext(Dispatchers.IO) { s.store.list() }.filter { it.id != d.id }
     }
     val title = listOf("コピー", "移動", "削除")[action]
-    AlertDialog(
-        onDismissRequest = onDone,
-        title = { Text("$title（番号で範囲を指定）") },
-        text = {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(from, { from = it.filter(Char::isDigit) }, label = { Text("から") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(10.dp))
-                    OutlinedTextField(to, { to = it.filter(Char::isDigit) }, label = { Text("まで") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+    fun execute() {
+        val a = (from.toIntOrNull() ?: 1).coerceAtLeast(1) - 1
+        val b = (to.toIntOrNull() ?: d.cards.size).coerceAtMost(d.cards.size) - 1
+        if (a > b) { s.toast("範囲が正しくありません"); return }
+        val picked = d.cards.subList(a, b + 1).toList()
+        if (action == 2) {
+            d.cards.removeAll(picked.toSet())
+            d.cardsEdited = true
+            s.changed()
+            s.toast("${picked.size}枚を削除しました")
+            onBack()
+            return
+        }
+        val t = target ?: run { s.toast("先のデックを選んでください"); return }
+        val states = picked.associate { it.key to d.peek(it) }
+        s.launch {
+            withContext(Dispatchers.IO) {
+                val other = s.store.load(t)
+                for (c in picked) {
+                    if (other.cards.none { it.key == c.key }) other.cards += c
+                    states[c.key]?.let { st -> other.state(c).copyFrom(st) }
                 }
-                if (action < 2) {
-                    Spacer(Modifier.height(10.dp))
-                    Text("先のデック:", fontSize = 14.sp)
-                    Column(Modifier.height(220.dp).verticalScroll(rememberScrollState())) {
-                        for (info in decks) {
-                            Text(
-                                info.name, fontSize = 16.sp,
-                                color = if (target == info.id) Accent else LocalPal.current.text,
-                                fontWeight = if (target == info.id) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.fillMaxWidth().clickable { target = info.id }.padding(vertical = 8.dp),
-                            )
-                        }
-                    }
-                }
+                other.cardsEdited = true
+                s.store.save(other)
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val a = (from.toIntOrNull() ?: 1).coerceAtLeast(1) - 1
-                val b = (to.toIntOrNull() ?: d.cards.size).coerceAtMost(d.cards.size) - 1
-                if (a > b) { onDone(); return@TextButton }
-                val picked = d.cards.subList(a, b + 1).toList()
-                if (action == 2) {
-                    d.cards.removeAll(picked.toSet())
-                    d.cardsEdited = true
-                    s.changed()
-                    s.toast("${picked.size}枚を削除しました")
-                    onDone()
-                    return@TextButton
-                }
-                val t = target ?: return@TextButton
-                val states = picked.associate { it.key to d.peek(it) }
-                s.launch {
-                    withContext(Dispatchers.IO) {
-                        val other = s.store.load(t)
-                        for (c in picked) {
-                            if (other.cards.none { it.key == c.key }) other.cards += c
-                            states[c.key]?.let { st -> other.state(c).copyFrom(st) }
-                        }
-                        other.cardsEdited = true
-                        s.store.save(other)
+            if (action == 1) {
+                d.cards.removeAll(picked.toSet())
+                d.cardsEdited = true
+                s.changed()
+            }
+            s.toast("${picked.size}枚を${title}しました")
+        }
+        onBack()
+    }
+    Column(Modifier.fillMaxSize().background(pal.bg)) {
+        TopBar(left = { BackButton("Listの画面", onBack) }, center = { TitleText(title) }, right = { BarButton("OK", { execute() }) })
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            SectionHeader("番号で範囲を指定")
+            Row(Modifier.fillMaxWidth().background(pal.row).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(from, { from = it.filter(Char::isDigit) }, label = { Text("から") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(10.dp))
+                OutlinedTextField(to, { to = it.filter(Char::isDigit) }, label = { Text("まで") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+            }
+            if (action < 2) {
+                SectionHeader("先のデック")
+                for (info in decks) {
+                    RowCell(onClick = { target = info.id }) {
+                        Text(info.name, fontSize = 17.sp, color = pal.text, modifier = Modifier.weight(1f))
+                        if (target == info.id) GlyphIcon(Glyph.CHECK, Accent, Modifier.size(18.dp))
                     }
-                    if (action == 1) {
-                        d.cards.removeAll(picked.toSet())
-                        d.cardsEdited = true
-                        s.changed()
-                    }
-                    s.toast("${picked.size}枚を${title}しました")
                 }
-                onDone()
-            }) { Text("OK") }
-        },
-        dismissButton = { TextButton(onClick = onDone) { Text("キャンセル") } },
-    )
+            } else {
+                Text("この範囲のStickyをデックから削除します。元に戻せません。", color = pal.sub, fontSize = 13.sp, modifier = Modifier.padding(18.dp))
+            }
+            Spacer(Modifier.height(40.dp))
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------- add

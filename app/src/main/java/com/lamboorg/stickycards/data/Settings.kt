@@ -46,7 +46,7 @@ class Settings(context: Context) {
     var passMinusOne: Boolean by PrefBool(sp, "passMinusOne", false)
     var greySticky: Boolean by PrefBool(sp, "greySticky", false)
     var summary: Boolean by PrefBool(sp, "summary", true)
-    var correctStrokes: Boolean by PrefBool(sp, "correctStrokes", true)
+    var correctStrokes: Boolean by PrefBool(sp, "correctStrokes", false)
     var hideMinorRelated: Boolean by PrefBool(sp, "hideMinorRelated", false)
 
     // SRS

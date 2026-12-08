@@ -54,6 +54,7 @@ class AppState(val app: StickyApp, private val scope: CoroutineScope) {
     var library by mutableStateOf(false)
     var listSettings by mutableStateOf(false)
     var srsSettings by mutableStateOf(false)
+    var goalOpen by mutableStateOf(false)
     var session by mutableStateOf<StudySession?>(null)
     var article by mutableStateOf<NewsItem?>(null)
     val details = mutableStateListOf<Detail>()
@@ -69,6 +70,10 @@ class AppState(val app: StickyApp, private val scope: CoroutineScope) {
     private val prompted = HashSet<String>()
 
     private var saveJob: Job? = null
+
+    /** A dark screen is on top, so the status bar icons must be light. */
+    val darkTop: Boolean get() = session != null || details.isNotEmpty() || article != null
+    val darkBottom: Boolean get() = session != null || article != null
 
     fun start() {
         app.flush = { flushSync() }
@@ -98,6 +103,7 @@ class AppState(val app: StickyApp, private val scope: CoroutineScope) {
 
     fun openDeck(id: String) {
         flushSync()
+        goalOpen = false
         scope.launch {
             val d = withContext(Dispatchers.IO) { store.load(id) }
             if (store.builtin(id) == null && d.browse == com.lamboorg.stickycards.data.BrowseOpts() && d.cards.isEmpty()) {

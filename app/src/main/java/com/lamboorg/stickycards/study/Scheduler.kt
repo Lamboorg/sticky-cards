@@ -4,6 +4,7 @@ import com.lamboorg.stickycards.data.Card
 import com.lamboorg.stickycards.data.CardState
 import com.lamboorg.stickycards.data.DAY_MS
 import com.lamboorg.stickycards.data.Deck
+import com.lamboorg.stickycards.data.localDay
 import com.lamboorg.stickycards.data.StudyMode
 import kotlin.math.ceil
 import kotlin.random.Random
@@ -125,14 +126,21 @@ object Scheduler {
     /** Right answers still needed to turn the whole deck green. */
     fun remainingToFinish(deck: Deck): Int = deck.cards.sumOf { 4 - deck.level(it) }
 
-    /** Right answers still needed today to reach the goal date, or -1 when no goal is set. */
+    /** Whole days from today to the goal day (0 = the goal is today). */
+    fun daysToGoal(deck: Deck, now: Long): Int = (localDay(deck.goalDate) - localDay(now)).toInt()
+
+    /** 毎日の勉強: right answers needed per day to turn everything green by the goal day (today and the goal day count). */
+    fun dailyTarget(deck: Deck, now: Long): Int {
+        if (deck.goalDate <= 0L) return 0
+        val doneToday = deck.correctToday(now)
+        val days = (daysToGoal(deck, now) + 1).coerceAtLeast(1)
+        return ceil((remainingToFinish(deck) + doneToday).toDouble() / days).toInt()
+    }
+
+    /** Right answers still needed today to stay on track for the goal, or -1 when no goal is set. */
     fun leftToday(deck: Deck, now: Long): Int {
         if (deck.goalDate <= 0L) return -1
-        val doneToday = deck.correctToday(now)
-        val remaining = remainingToFinish(deck)
-        val daysLeft = ceil((deck.goalDate - now).toDouble() / DAY_MS).toInt().coerceAtLeast(1)
-        val target = ceil((remaining + doneToday).toDouble() / daysLeft).toInt()
-        return (target - doneToday).coerceAtLeast(0)
+        return (dailyTarget(deck, now) - deck.correctToday(now)).coerceAtLeast(0)
     }
 }
 

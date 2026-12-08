@@ -36,10 +36,13 @@ class MainActivity : ComponentActivity() {
                 else -> false
             }
             val view = LocalView.current
+            // the bars are transparent (edge to edge): dark icons on light screens, light icons on dark ones
+            val darkTop = state.darkTop
+            val darkBottom = state.darkBottom
             SideEffect {
                 val ctl = WindowCompat.getInsetsController(window, view)
-                ctl.isAppearanceLightStatusBars = !dark
-                ctl.isAppearanceLightNavigationBars = !dark
+                ctl.isAppearanceLightStatusBars = !dark && !darkTop
+                ctl.isAppearanceLightNavigationBars = !dark && !darkBottom
             }
             StickyTheme(dark) { AppRoot(state) }
         }

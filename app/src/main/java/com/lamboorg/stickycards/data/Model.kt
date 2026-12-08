@@ -80,7 +80,8 @@ class Deck(val id: String, var name: String, val builtin: String?) {
     var lastStudied = 0L
     var totalMs = 0L
     var mode = StudyMode.STICKY
-    var style = 0
+    /** -1 = 自動: kanji and kana are written, words are recalled. */
+    var style = -1
     var goalDate = 0L
     var todayDay = 0L
     var todayCorrect = 0

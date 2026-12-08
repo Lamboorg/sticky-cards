@@ -186,7 +186,7 @@ class DeckStore(private val ctx: Context, private val dict: () -> DictDb?) {
         o.put("lastStudied", deck.lastStudied)
         o.put("totalMs", deck.totalMs)
         o.put("mode", deck.mode.ordinal)
-        o.put("style", deck.style)
+        o.put("style2", deck.style)
         o.put("goal", deck.goalDate)
         o.put("todayDay", deck.todayDay)
         o.put("todayCorrect", deck.todayCorrect)
@@ -222,7 +222,7 @@ class DeckStore(private val ctx: Context, private val dict: () -> DictDb?) {
         deck.lastStudied = o.optLong("lastStudied")
         deck.totalMs = o.optLong("totalMs")
         deck.mode = StudyMode.entries.getOrElse(o.optInt("mode")) { StudyMode.STICKY }
-        deck.style = o.optInt("style")
+        deck.style = if (o.has("style2")) o.optInt("style2") else -1
         deck.goalDate = o.optLong("goal")
         deck.todayDay = o.optLong("todayDay")
         deck.todayCorrect = o.optInt("todayCorrect")

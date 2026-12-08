@@ -1,7 +1,13 @@
 package com.lamboorg.stickycards
 
 import android.os.Looper
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -120,21 +126,45 @@ class UiSmokeTest {
     fun walkThroughTheApp() {
         // 勉強 is the start tab
         waitFor("開始", timeout = 120_000)
-        waitFor("Stickyモード")
 
-        // a few answers in a study session, then quit and close the summary
+        // the calendar under the stickies opens the ゴール page
+        rule.onNodeWithContentDescription("ゴール").performClick()
+        idle()
+        waitFor("毎日の勉強")
+        tap("この日にする")
+        waitFor("全部★にする日")
+        back()
+        waitFor("開始")
+
+        // kanji are written: draw strokes until the comparison (見本 / あなた) shows
         tap("開始")
-        tap("答えを見る")
+        waitFor("ヒント")
+        var strokes = 0
+        while (nodes("あなた").fetchSemanticsNodes().isEmpty() && strokes < 40) {
+            rule.onNodeWithTag("writingPad").performTouchInput {
+                swipe(Offset(width * 0.2f, height * 0.3f), Offset(width * 0.8f, height * 0.6f), 150)
+            }
+            idle()
+            strokes++
+        }
+        waitFor("あなた")
+        waitFor("見本")
         tap("わかる")
-        tap("答えを見る")
+        // 答え gives up and shows the answer
+        waitFor("ヒント")
+        tap("答え")
         tap("わからない")
-        tap("答えを見る")
+        tap("答え")
         tap("余裕")
         back()
         tap("閉じる")
 
-        // SRS mode switch
-        tap("SRSモード")
+        // SRS mode is switched in 設定 (a page, not a pop-up)
+        tap("設定", last = true)
+        tap("モード")
+        tap("SRSモード（間隔反復）")
+        back()
+        tap("勉強", last = true)
         waitFor("復習", substring = true)
 
         // 一覧: open the first sticky's detail
@@ -145,9 +175,12 @@ class UiSmokeTest {
         waitFor("関連")
         back()
 
-        // tile view
+        // Flip: the zoomable map; tap the first sticky
         tap("Flip")
-        waitFor(first)
+        rule.onNodeWithTag("stickyMap").performTouchInput { click(Offset(width * 0.1f, width * 0.1f)) }
+        idle()
+        waitFor("関連")
+        back()
         tap("Flip")
 
         // 履歴 after the session

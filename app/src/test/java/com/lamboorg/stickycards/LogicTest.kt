@@ -123,10 +123,13 @@ class LogicTest {
 
     @Test fun goalTarget() {
         val d = deck(10)  // 10 reds -> 40 right answers to finish
-        d.goalDate = 4 * DAY_MS
-        assertEquals(10, Scheduler.leftToday(d, 0L))
+        val noon = DAY_MS / 2
+        d.goalDate = noon + 3 * DAY_MS  // goal in 3 days: today + 3 more days = 4 days
+        assertEquals(3, Scheduler.daysToGoal(d, noon))
+        assertEquals(10, Scheduler.dailyTarget(d, noon))
+        assertEquals(10, Scheduler.leftToday(d, noon))
         d.goalDate = 0L
-        assertEquals(-1, Scheduler.leftToday(d, 0L))
+        assertEquals(-1, Scheduler.leftToday(d, noon))
     }
 
     private fun has(word: String, base: String, type: Int) =

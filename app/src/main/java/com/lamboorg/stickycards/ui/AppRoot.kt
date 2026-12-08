@@ -40,7 +40,7 @@ fun AppRoot(s: AppState) {
         if (!s.ready) {
             Loading(s)
         } else {
-            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth().imePadding()) {
                     when (s.tab) {
                         0 -> BrowseScreen(s)
@@ -59,7 +59,7 @@ fun AppRoot(s: AppState) {
             s.article?.let { a -> Overlay(bg = SheetBg) { ArticleScreen(s, a) } }
             if (s.details.isNotEmpty()) {
                 val top = s.details.last()
-                Overlay(bg = SheetBg) { DetailScreen(s, top, s.details.size) }
+                Overlay(bg = DetailBg) { DetailScreen(s, top, s.details.size) }
             }
             if (s.library) Overlay { LibraryScreen(s) }
             if (s.addDialog) AddStickyDialog(s)
@@ -89,7 +89,6 @@ private fun Overlay(bg: Color? = null, content: @Composable BoxScope.() -> Unit)
             .background(bg ?: pal.bg)
             // swallow touches so the screen below doesn't get them
             .clickable(enabled = true, onClick = {}, indication = null, interactionSource = null)
-            .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding(),
         content = content,

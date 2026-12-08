@@ -36,6 +36,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -75,9 +77,9 @@ fun DetailScreen(s: AppState, top: Detail, depth: Int) {
             is Detail.Word -> Card(CardKind.WORD, top.entry.word, top.entry.reading, top.entry.shortGloss())
         }
 
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(DetailBg)) {
             Row(
-                Modifier.fillMaxWidth().height(56.dp).background(Color(0xFF1A1A1A)).padding(horizontal = 8.dp),
+                Modifier.fillMaxWidth().background(Color(0xFF1A1A1A)).statusBarsPadding().height(56.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f)) {
@@ -96,23 +98,82 @@ fun DetailScreen(s: AppState, top: Detail, depth: Int) {
                     Modifier.width(190.dp), height = 40.dp, bg = Color(0xFF4F86BF), textColor = Color(0xFF10233D),
                 )
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    Box(Modifier.clip(RoundedCornerShape(6.dp)).clickable { s.details.clear() }.padding(8.dp)) {
+                    Box(Modifier.clip(RoundedCornerShape(6.dp)).clickable { s.details.clear() }.described("閉じる").padding(8.dp)) {
                         GlyphIcon(Glyph.CLOSE, Accent, Modifier.size(24.dp))
                     }
                 }
             }
             when (top) {
-                is Detail.Cards -> HorizontalPager(state = pager!!, modifier = Modifier.fillMaxSize()) { page ->
-                    CardDetail(s, top.cards[page])
+                is Detail.Cards -> {
+                    HorizontalPager(state = pager!!, modifier = Modifier.fillMaxWidth().weight(1f)) { page ->
+                        CardDetail(s, top.cards[page])
+                    }
+                    val d = s.deck
+                    val card = top.cards[pager.currentPage]
+                    if (d != null && d.cards.any { it.key == card.key }) LevelBar(s, card)
                 }
-                is Detail.KanjiChar -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { KanjiBody(s, top.c, null) }
-                is Detail.Word -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    WordBody(s, top.entry.word, top.entry.reading, top.entry, null)
-                }
+                is Detail.KanjiChar -> DetailSheet(-1, 0, "", Modifier.weight(1f)) { KanjiBody(s, top.c, null) }
+                is Detail.Word -> DetailSheet(-1, 0, "", Modifier.weight(1f)) { WordBody(s, top.entry.word, top.entry.reading, top.entry, null) }
             }
         }
     }
     picker?.let { c -> DeckPicker(s, "保存先", onPick = { id -> s.saveCardTo(id, c); picker = null }, onDismiss = { picker = null }) }
+}
+
+/** The light grey the sticky lies on in the detail view. */
+val DetailBg = Color(0xFFD9D9D9)
+
+/** A sticky on the grey background: the band in its colour (number + punch hole), then the dark sheet. level -1 = not in the deck. */
+@Composable
+private fun DetailSheet(level: Int, number: Int, stats: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val color = if (level < 0) Color(0xFFA8A8A8) else levelColor(level)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 10.dp)
+            .shadow(8.dp, RoundedCornerShape(3.dp))
+            .clip(RoundedCornerShape(3.dp))
+            .background(SheetBg),
+    ) {
+        StickyBand(color, if (level < 0) Color(0xFF333333) else onLevel(level), if (number > 0) "$number" else "", height = 48.dp, trailing = stats)
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) { content() }
+    }
+}
+
+/** The five stickies under the card: how many of each colour the deck has; this card's colour is raised. Tap to change it. */
+@Composable
+private fun LevelBar(s: AppState, card: Card) {
+    val d = s.deck ?: return
+    val rev = s.rev
+    val counts = remember(rev, d) { d.counts() }
+    val level = remember(rev, card) { d.level(card) }
+    Row(
+        Modifier.fillMaxWidth().background(Color(0xFFBDBDBD)).padding(horizontal = 10.dp).padding(top = 6.dp, bottom = 8.dp).height(62.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        for (lv in 0..4) {
+            val cur = lv == level
+            StickyNote(
+                lv,
+                Modifier
+                    .weight(1f)
+                    .height(if (cur) 62.dp else 50.dp)
+                    .described("色 ${LevelLabels[lv]}")
+                    .clickable {
+                        val st = d.state(card)
+                        st.level = lv
+                        st.seen = true
+                        if (lv == 4) st.greenAt = System.currentTimeMillis()
+                        s.changed()
+                    },
+                bandHeight = 12.dp,
+                dim = !cur,
+            ) {
+                Text("${counts[lv]}", color = if (cur) Color(0xFF333333) else Color(0xFF4A4A4A), fontSize = if (cur) 22.sp else 18.sp, maxLines = 1)
+            }
+        }
+    }
 }
 
 @Composable
@@ -136,45 +197,16 @@ fun DeckPicker(s: AppState, title: String, onPick: (String) -> Unit, onDismiss: 
     )
 }
 
-/** One sticky from the deck: colour bar on top, then the kanji / word / kana body. */
+/** One sticky from the deck: its colour band and number on top, then the kanji / word / kana body. */
 @Composable
 private fun CardDetail(s: AppState, card: Card) {
     val d = s.deck
     val rev = s.rev
-    val level = remember(rev, card) { d?.level(card) ?: 0 }
-    var pick by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Row(
-            Modifier.fillMaxWidth().height(52.dp).background(Color(0xFF6E6E6E)).padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier.size(30.dp).clip(RoundedCornerShape(50)).background(if (d != null && d.cards.any { it.key == card.key }) levelColor(level) else Color(0xFFCCCCCC))
-                    .border(1.dp, Color(0xFF444444), RoundedCornerShape(50)).clickable { pick = !pick },
-            )
-            if (pick && d != null) {
-                Spacer(Modifier.width(14.dp))
-                for (lv in 0..4) {
-                    Box(
-                        Modifier.padding(end = 8.dp).size(34.dp).clip(RoundedCornerShape(6.dp)).background(levelColor(lv)).clickable {
-                            val st = d.state(card)
-                            st.level = lv
-                            st.seen = true
-                            if (lv == 4) st.greenAt = System.currentTimeMillis()
-                            s.changed()
-                            pick = false
-                        },
-                        contentAlignment = Alignment.Center,
-                    ) { Text(LevelLabels[lv], color = onLevel(lv)) }
-                }
-            } else if (d != null) {
-                val st = d.peek(card)
-                if (st != null && st.seen) {
-                    Spacer(Modifier.width(14.dp))
-                    Text("正解 ${st.right} ・ 不正解 ${st.wrong} ・ ${relativeTime(st.lastAsked)}", color = Color(0xFFEEEEEE), fontSize = 13.sp)
-                }
-            }
-        }
+    val number = remember(rev, card) { (d?.cards?.indexOfFirst { it.key == card.key } ?: -1) + 1 }
+    val level = remember(rev, card) { if (number > 0) d?.level(card) ?: 0 else -1 }
+    val st = d?.peek(card)
+    val stats = if (st != null && st.seen) "○${st.right} ✕${st.wrong} ・ ${relativeTime(st.lastAsked)}" else ""
+    DetailSheet(level, number, stats, Modifier.fillMaxSize()) {
         when (card.kind) {
             CardKind.KANJI -> KanjiBody(s, card.q, card)
             CardKind.KANA -> KanaBody(s, card)
@@ -293,7 +325,7 @@ private fun PartsList(s: AppState, chars: String, what: String) {
 }
 
 @Composable
-private fun KanjiExtras(s: AppState, ch: String, k: KanjiInfo?) {
+internal fun KanjiExtras(s: AppState, ch: String, k: KanjiInfo?) {
     val hideMinor = s.settings.hideMinorRelated
     val related by produceState<List<Entry>>(emptyList(), k, hideMinor) {
         value = if (k == null) emptyList() else withContext(Dispatchers.IO) { s.dict?.related(k, hideMinor).orEmpty() }
@@ -337,7 +369,7 @@ private fun ExampleList(s: AppState, examples: List<Example>) {
 }
 
 @Composable
-private fun WordBody(s: AppState, word: String, reading: String, entry: Entry?, card: Card?) {
+internal fun WordBody(s: AppState, word: String, reading: String, entry: Entry?, card: Card?) {
     val e by produceState(entry, word, reading) {
         if (value == null) value = withContext(Dispatchers.IO) { s.dict?.findEntry(word, reading) }
     }

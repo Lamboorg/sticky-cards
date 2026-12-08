@@ -1,23 +1,29 @@
 package com.lamboorg.stickycards.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -27,15 +33,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,32 +96,40 @@ fun Segmented(
                 )
             }
             if (i < options.size - 1 && i != selected && i + 1 != selected) {
-                Box(Modifier.width(1.dp).height(height / 2).background(pal.line))
+                Box(Modifier.width(1.dp).height(height / 2).background((textColor ?: pal.text).copy(alpha = 0.25f)))
             }
         }
     }
 }
 
+/** Top bar that also paints the status bar area, so the screen goes edge to edge without a discoloured strip. */
 @Composable
-fun TopBar(left: @Composable RowScope.() -> Unit = {}, center: @Composable () -> Unit = {}, right: @Composable RowScope.() -> Unit = {}) {
+fun TopBar(
+    left: @Composable RowScope.() -> Unit = {},
+    center: @Composable () -> Unit = {},
+    right: @Composable RowScope.() -> Unit = {},
+    bg: Color? = null,
+    line: Boolean = true,
+) {
     val pal = LocalPal.current
     Box(
         Modifier
             .fillMaxWidth()
+            .background(bg ?: pal.bar)
+            .statusBarsPadding()
             .height(56.dp)
-            .background(pal.bar)
             .padding(horizontal = 10.dp),
     ) {
         Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically, content = left)
         Box(Modifier.align(Alignment.Center)) { center() }
         Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, content = right)
     }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+    if (line) Box(Modifier.fillMaxWidth().height(1.dp).background(if (bg != null) Color(0xFF000000) else pal.line))
 }
 
 @Composable
-fun TitleText(t: String) {
-    Text(t, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = LocalPal.current.text)
+fun TitleText(t: String, color: Color? = null) {
+    Text(t, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = color ?: LocalPal.current.text)
 }
 
 @Composable
@@ -129,7 +149,7 @@ fun BackButton(label: String = "", onClick: () -> Unit, color: Color = Accent) {
         Chevron(color, left = true, modifier = Modifier.size(14.dp, 22.dp))
         if (label.isNotEmpty()) {
             Spacer(Modifier.width(6.dp))
-            Text(label, color = color, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
+            Text(label, color = color, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 130.dp))
         }
     }
 }
@@ -147,25 +167,30 @@ fun SectionHeader(text: String, top: Dp = 26.dp) {
     }
 }
 
+/**
+ * A settings row. The coloured strip runs the full height and continues across the separator lines,
+ * so a section's strip is one unbroken bar (like the original).
+ */
 @Composable
 fun RowCell(accent: Color? = null, onClick: (() -> Unit)? = null, content: @Composable RowScope.() -> Unit) {
     val pal = LocalPal.current
     Row(
         Modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Min)
             .background(pal.row)
-            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .heightIn(min = 52.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .let { if (onClick != null) it.clickable(onClick = onClick) else it },
     ) {
-        if (accent != null) Box(Modifier.width(5.dp).height(52.dp).background(accent))
-        Row(
-            Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
+        if (accent != null) Box(Modifier.width(6.dp).fillMaxHeight().background(accent))
+        Column(Modifier.weight(1f)) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = content,
+            )
+            Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(pal.line))
+        }
     }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
 }
 
 @Composable
@@ -197,19 +222,74 @@ fun SwitchRow(title: String, checked: Boolean, accent: Color? = null, sub: Strin
 @Composable
 fun SliderRow(title: String, value: Int, range: IntRange, label: (Int) -> String, accent: Color? = null, onChange: (Int) -> Unit) {
     val pal = LocalPal.current
-    Column(Modifier.fillMaxWidth().background(pal.row)) {
-        Row(Modifier.fillMaxWidth().padding(start = if (accent != null) 21.dp else 16.dp, end = 16.dp, top = 10.dp)) {
-            Text(title, fontSize = 16.sp, color = pal.text, modifier = Modifier.weight(1f))
-            Text(label(value), fontSize = 16.sp, color = Accent)
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(pal.row)) {
+        if (accent != null) Box(Modifier.width(6.dp).fillMaxHeight().background(accent))
+        Column(Modifier.weight(1f)) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
+                Text(title, fontSize = 16.sp, color = pal.text, modifier = Modifier.weight(1f))
+                Text(label(value), fontSize = 16.sp, color = Accent)
+            }
+            Slider(
+                value = value.toFloat(),
+                onValueChange = { onChange(it.toInt().coerceIn(range.first, range.last)) },
+                valueRange = range.first.toFloat()..range.last.toFloat(),
+                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = accent ?: Accent),
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+            Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(pal.line))
         }
-        Slider(
-            value = value.toFloat(),
-            onValueChange = { onChange(it.toInt().coerceIn(range.first, range.last)) },
-            valueRange = range.first.toFloat()..range.last.toFloat(),
-            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = accent ?: Accent),
-            modifier = Modifier.padding(horizontal = 12.dp),
+    }
+}
+
+/** A settings sub-screen: pick one option (✓), like the original instead of a pop-up. */
+@Composable
+fun ChoicePage(
+    title: String,
+    back: String,
+    options: List<String>,
+    selected: Int,
+    help: String? = null,
+    accent: Color? = null,
+    onBack: () -> Unit,
+    onPick: (Int) -> Unit,
+) {
+    BackHandler(onBack = onBack)
+    val pal = LocalPal.current
+    Column(Modifier.fillMaxSize().background(pal.bg)) {
+        TopBar(left = { BackButton(back, onBack) }, center = { TitleText(title) })
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            SectionHeader(" ", top = 18.dp)
+            options.forEachIndexed { i, o ->
+                RowCell(accent, onClick = { onPick(i) }) {
+                    Text(o, fontSize = 17.sp, color = pal.text, modifier = Modifier.weight(1f))
+                    if (i == selected) {
+                        Canvas(Modifier.size(18.dp, 14.dp)) {
+                            val p = Path()
+                            p.moveTo(0f, size.height * 0.55f); p.lineTo(size.width * 0.38f, size.height); p.lineTo(size.width, 0f)
+                            drawPath(p, Accent, style = Stroke(width = 2.6f * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        }
+                    }
+                }
+            }
+            if (help != null) {
+                Text(help, color = pal.sub, fontSize = 14.sp, modifier = Modifier.padding(18.dp))
+            }
+            Spacer(Modifier.height(40.dp))
+        }
+    }
+}
+
+/** A settings sub-screen with text. */
+@Composable
+fun TextPage(title: String, back: String, text: String, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    val pal = LocalPal.current
+    Column(Modifier.fillMaxSize().background(pal.bg)) {
+        TopBar(left = { BackButton(back, onBack) }, center = { TitleText(title) })
+        Text(
+            text, color = pal.text, fontSize = 15.sp,
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(pal.row).padding(18.dp),
         )
-        Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
     }
 }
 
@@ -243,7 +323,24 @@ fun FolderButton(onClick: () -> Unit) {
     }
 }
 
-enum class Glyph { LIST, GRID, CARDS, CHART, BOOK, GEAR, PLUS, CLOSE, SPEAKER, FLAG }
+/** A five-pointed star whose visual centre is (cx, cy). */
+fun starPath(cx: Float, cy: Float, r: Float): Path {
+    val p = Path()
+    val inner = r * 0.45f
+    // a star's points reach higher than its body goes low, so shift it down to centre it optically
+    val dy = r * 0.1f
+    for (i in 0 until 10) {
+        val rad = if (i % 2 == 0) r else inner
+        val a = Math.toRadians(-90.0 + i * 36.0)
+        val x = cx + (rad * cos(a)).toFloat()
+        val y = cy + (rad * sin(a)).toFloat() + dy
+        if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+    }
+    p.close()
+    return p
+}
+
+enum class Glyph { LIST, GRID, CARDS, CHART, BOOK, GEAR, PLUS, CLOSE, SPEAKER, FLAG, STAR, CHECK }
 
 @Composable
 fun GlyphIcon(g: Glyph, color: Color, modifier: Modifier = Modifier.size(30.dp)) {
@@ -319,20 +416,53 @@ fun GlyphIcon(g: Glyph, color: Color, modifier: Modifier = Modifier.size(30.dp))
                 p.moveTo(w * 0.27f, h * 0.12f); p.lineTo(w * 0.85f, h * 0.3f); p.lineTo(w * 0.27f, h * 0.5f); p.close()
                 drawPath(p, color)
             }
+            Glyph.STAR -> drawPath(starPath(w / 2, h / 2, minOf(w, h) * 0.46f), color, style = Stroke(sw, join = StrokeJoin.Round))
+            Glyph.CHECK -> {
+                val p = Path()
+                p.moveTo(w * 0.12f, h * 0.52f); p.lineTo(w * 0.40f, h * 0.82f); p.lineTo(w * 0.90f, h * 0.16f)
+                drawPath(p, color, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
         }
     }
 }
 
-/** A sticky note: white with a coloured band and the punch hole. */
+/** The grey, glossy punch hole of a sticky (detail view header). */
 @Composable
-fun StickyNote(level: Int, modifier: Modifier = Modifier, grey: Boolean = false, bandHeight: Dp = 10.dp, content: @Composable () -> Unit = {}) {
-    val band = if (grey) Color(0xFF9E9E9E) else levelColor(level)
-    Column(
-        modifier
-            .border(1.dp, Color(0xFFBDBDBD))
-            .background(Color(0xFFFCFCFC)),
-    ) {
-        Box(Modifier.fillMaxWidth().height(bandHeight).background(band)) {
+fun PunchHole(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val r = size.minDimension / 2
+        val c = Offset(size.width / 2, size.height / 2)
+        drawCircle(Color(0x55000000), r, Offset(c.x, c.y + r * 0.08f))
+        drawCircle(
+            Brush.radialGradient(
+                listOf(Color(0xFFF2F2F2), Color(0xFFB9B9B9), Color(0xFF7E7E7E)),
+                center = Offset(c.x - r * 0.35f, c.y - r * 0.4f), radius = r * 1.6f,
+            ),
+            r * 0.94f, c,
+        )
+    }
+}
+
+/** A sticky note: white with a coloured, slightly 3D band and the punch hole. */
+@Composable
+fun StickyNote(
+    level: Int,
+    modifier: Modifier = Modifier,
+    grey: Boolean = false,
+    bandHeight: Dp = 10.dp,
+    dim: Boolean = false,
+    content: @Composable () -> Unit = {},
+) {
+    val base = if (grey) Color(0xFF9E9E9E) else levelColor(level)
+    val band = if (dim) lerp(base, Color(0xFF555555), 0.55f) else base
+    val body = if (dim) listOf(Color(0xFF8E8E8E), Color(0xFF7A7A7A)) else listOf(Color.White, Color(0xFFE9E9E9))
+    Column(modifier.shadow(3.dp, RectangleShape).background(Brush.verticalGradient(body))) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(bandHeight)
+                .background(Brush.verticalGradient(listOf(lerp(band, Color.White, 0.25f), band, lerp(band, Color.Black, 0.12f)))),
+        ) {
             Box(
                 Modifier
                     .padding(start = bandHeight / 2)
@@ -370,6 +500,9 @@ fun SheetSection(title: String, trailing: String? = null, onTrailing: (() -> Uni
         }
     }
 }
+
+/** An icon-only control with a description (for TalkBack and tests). */
+fun Modifier.described(text: String): Modifier = this.semantics { contentDescription = text }
 
 fun relativeTime(t: Long, now: Long = System.currentTimeMillis()): String {
     if (t <= 0L) return "未学習"
