@@ -65,7 +65,7 @@ class Voice(private val ctx: Context) {
             f.forEachLine { line ->
                 val p = line.split('\t')
                 if (p.size >= 5 && p[2].isNotEmpty()) {
-                    val k = if (p[2] == "K") "K\t" + p[0] else p[0] + "\t" + p[1]
+                    val k = if (p[2] == "K") "K\t" + p[0] else key(p[0], p[1])
                     map.getOrPut(k) { ArrayList() } += VoiceClip(p[2][0], p[3], p[4])
                 }
             }
