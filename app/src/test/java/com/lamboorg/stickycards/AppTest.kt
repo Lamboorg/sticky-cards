@@ -141,7 +141,7 @@ class UiSmokeTest {
         waitFor("ヒント")
         var strokes = 0
         while (nodes("あなた").fetchSemanticsNodes().isEmpty() && strokes < 40) {
-            rule.onNodeWithTag("writingPad").performTouchInput {
+            rule.onNodeWithTag("writingPad", useUnmergedTree = true).performTouchInput {
                 swipe(Offset(width * 0.2f, height * 0.3f), Offset(width * 0.8f, height * 0.6f), 150)
             }
             idle()
@@ -177,7 +177,7 @@ class UiSmokeTest {
 
         // Flip: the zoomable map; tap the first sticky
         tap("Flip")
-        rule.onNodeWithTag("stickyMap").performTouchInput { click(Offset(width * 0.1f, width * 0.1f)) }
+        rule.onNodeWithTag("stickyMap", useUnmergedTree = true).performTouchInput { click(Offset(width * 0.1f, width * 0.1f)) }
         idle()
         waitFor("関連")
         back()
