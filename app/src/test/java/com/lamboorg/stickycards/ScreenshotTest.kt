@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** Renders every main screen to app/build/screens/*.png (uploaded by CI) so the UI can be looked at. */
+/** Renders every main screen as PNG files into app/build/screens (uploaded by CI) so the UI can be looked at. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi")
@@ -108,8 +108,6 @@ class ScreenshotTest {
         shot("11_translate")
         tap("設定", last = true)
         shot("12_settings")
-        rule.activityRule.scenario.onActivity { }
-        tap("Flip".let { "設定" }, last = true)
         app.settings.darkMode = 1
         settle()
         tap("勉強")
